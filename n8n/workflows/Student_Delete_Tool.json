@@ -1,0 +1,322 @@
+{
+  "name": "Student_Delete_Tool",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "student_id",
+              "type": "number"
+            },
+            {
+              "name": "confirmed",
+              "type": "boolean"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "c6f8086e-a953-4368-88af-4ca61c1374d4",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    student_id,\n    full_name,\n    email,\n    phone,\n    course_id,\n    mentor_id,\n    registration_date,\n    status\nFROM students\nWHERE student_id = {{ Number($json.student_id) }}\nLIMIT 1;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "7dd00a85-9b96-4f9b-8002-dcc3e6798a78",
+      "name": "Execute a SQL query",
+      "alwaysOutputData": true,
+      "credentials": {
+        "mySql": {
+          "id": "aNStkrdZHdDJq1tV",
+          "name": "MySQL account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "56832f8c-3fdf-4853-a8d0-45f2779c7437",
+              "leftValue": "={{ $json.student_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        448,
+        0
+      ],
+      "id": "c5004742-07d9-4b2e-aa48-1f4a3d1b4309",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst student = $input.first().json;\nconst triggerInput = $('When Executed by Another Workflow').first().json;\n\nreturn [{\n  json: {\n    student_id: student.student_id,\n    full_name: student.full_name,\n    email: student.email,\n    phone: student.phone,\n    status: student.status,\n    confirmed: triggerInput.confirmed === true,\n    confirmation_required: triggerInput.confirmed !== true,\n    message: triggerInput.confirmed === true\n      ? `Confirmation received for student ${student.full_name} (ID: ${student.student_id}).`\n      : `Please confirm: Do you want to deactivate student ${student.full_name} (ID: ${student.student_id})?`\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        -64
+      ],
+      "id": "a0201306-c2d7-4d86-839e-8685d046a4a3",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "3cdfd9c7-b6bf-4526-a906-fe6a734bbbee",
+              "leftValue": "={{ $json.confirmed }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        896,
+        -64
+      ],
+      "id": "29a9d90a-63ed-4abc-8455-d6ec08a0945e",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "UPDATE students\nSET status = 'Inactive'\nWHERE student_id = {{ Number($json.student_id) }}\nAND status = 'Active';",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "position": [
+        1104,
+        -80
+      ],
+      "id": "ec847617-2fb9-4c56-8564-bb56bde4bce6",
+      "name": "Execute a SQL query1",
+      "credentials": {
+        "mySql": {
+          "id": "aNStkrdZHdDJq1tV",
+          "name": "MySQL account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT\n    student_id,\n    full_name,\n    email,\n    status\nFROM students\nWHERE student_id = {{ Number($('Code in JavaScript').first().json.student_id) }}\nLIMIT 1;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "position": [
+        1328,
+        -64
+      ],
+      "id": "160dbc38-c9a1-46b3-980f-ecde618aba9e",
+      "name": "Execute a SQL query2",
+      "credentials": {
+        "mySql": {
+          "id": "aNStkrdZHdDJq1tV",
+          "name": "MySQL account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst student = $input.first().json;\n\nif (!student.student_id) {\n  return [{\n    json: {\n      success: false,\n      message: \"Student deactivation could not be verified. Please check the database.\"\n    }\n  }];\n}\n\nif (student.status === \"Inactive\") {\n  return [{\n    json: {\n      success: true,\n      student_id: student.student_id,\n      full_name: student.full_name,\n      status: student.status,\n      message: `Student ${student.full_name} (ID: ${student.student_id}) has been successfully deactivated.`\n    }\n  }];\n}\n\nreturn [{\n  json: {\n    success: false,\n    student_id: student.student_id,\n    status: student.status,\n    message: \"Student deactivation was not successful. The database status is unchanged.\"\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1520,
+        -64
+      ],
+      "id": "85403bb1-4f44-4f64-a333-01ae2089fb4a",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst data = $input.first().json;\n\nreturn [{\n  json: {\n    success: false,\n    confirmation_required: true,\n    student_id: data.student_id,\n    full_name: data.full_name,\n    message: data.message || \"Student deactivation was not confirmed. No changes were made.\"\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1104,
+        48
+      ],
+      "id": "a455b8e0-63d3-482f-b83e-10ae22fd89c2",
+      "name": "Code in JavaScript2"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nreturn [{\n  json: {\n    success: false,\n    confirmation_required: false,\n    message: \"Student not found. Please check the student ID and try again.\"\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        672,
+        96
+      ],
+      "id": "45dbeaf0-9766-4b1c-a5c7-9b9abc7bf495",
+      "name": "Code in JavaScript3"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code in JavaScript3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query1",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query1": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query2": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "5b17af22-ba36-4731-8826-4d338fa18b37",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "c2e03cba7273f4a5dfab6ccbac201aa4dd44f879f6e26285c6afe95313fca651"
+  },
+  "nodeGroups": [],
+  "id": "myzZtYzoitZWnAeH",
+  "tags": []
+}

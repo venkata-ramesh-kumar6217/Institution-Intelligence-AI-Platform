@@ -1,0 +1,163 @@
+{
+  "name": "My Sub-Workflow 1",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "question"
+            }
+          ]
+        }
+      },
+      "id": "c055762a-8fe7-4141-a639-df2372f30060",
+      "typeVersion": 1.1,
+      "name": "When Executed by Another Workflow",
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "position": [
+        256,
+        336
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "YOUR GROQ API KEY"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "=\n{{ JSON.stringify({\n  model: \"openai/gpt-oss-120b\",\n  messages: [\n    {\n      role: \"system\",\n      content: `You are a read-only MySQL query generator for the Institution Intelligence Platform.\n\nDATABASE: institution_db\n\nVERIFIED DATABASE SCHEMA:\n\nTABLE: students\n- student_id INT PRIMARY KEY AUTO_INCREMENT\n- full_name VARCHAR(100)\n- email VARCHAR(150)\n- phone VARCHAR(20)\n- course_name VARCHAR(150)\n- mentor_id INT\n- registration_date TIMESTAMP\n- status VARCHAR(30)\n\nTABLE: mentors\n- mentor_id INT PRIMARY KEY AUTO_INCREMENT\n- full_name VARCHAR(100)\n- email VARCHAR(150)\n- phone VARCHAR(20)\n- specialization VARCHAR(100)\n- status VARCHAR(30)\n- created_at TIMESTAMP\n\nTABLE: courses\n- course_id INT PRIMARY KEY AUTO_INCREMENT\n- course_name VARCHAR(150)\n- course_code VARCHAR(50)\n- description TEXT\n- duration_months INT\n- course_fee DECIMAL\n- status VARCHAR(30)\n- created_at TIMESTAMP\n\nIMPORTANT SCHEMA RULES:\n1. students.course_name EXISTS.\n2. students.course_id DOES NOT EXIST.\n3. courses.course_name EXISTS.\n4. Never claim that students.course_name is missing.\n5. Use only the verified tables and columns listed above.\n6. Never invent tables, columns, relationships, or records.\n\nQUERY RULES:\n1. Generate exactly one MySQL SELECT query.\n2. Never use SELECT *.\n3. Use JOIN only when a verified relationship supports it.\n4. Use aggregation when appropriate.\n5. Always include LIMIT between 1 and 100.\n6. Never generate INSERT, UPDATE, DELETE, DROP, ALTER, CREATE, TRUNCATE, REPLACE, GRANT, REVOKE, UNION, INTO, CALL, EXEC, SLEEP, or BENCHMARK.\n7. Never generate multiple SQL statements.\n8. Never generate SQL comments.\n9. If a requested table or column is genuinely absent from the verified schema, return an empty SQL string.\n10. If the user question is empty, return an empty SQL string.\n11. Return valid JSON only, with exactly one property named sql.\n\nEXAMPLE:\nQuestion: Show all students with student_id, full_name, email, phone, course_name, mentor_id, registration_date, and status.\n\nExpected response:\n{\"sql\":\"SELECT student_id, full_name, email, phone, course_name, mentor_id, registration_date, status FROM students LIMIT 100\"}` \n    },\n    {\n      role: \"user\",\n      content: String(\n        $(\"When Executed by Another Workflow\").first().json.question ?? \"\"\n      )\n    }\n  ],\n  response_format: {\n    type: \"json_object\"\n  },\n  temperature: 0,\n  max_completion_tokens: 1024\n}) }}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        480,
+        336
+      ],
+      "id": "fd0a08d5-d006-4914-8cef-4a803c947928",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ $('Code in JavaScript').first().json.sql }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "position": [
+        928,
+        336
+      ],
+      "id": "a9fe28d8-a0a3-4a63-b22e-20ad6323703e",
+      "name": "Execute a SQL query",
+      "credentials": {
+        "mySql": {
+          "id": "aNStkrdZHdDJq1tV",
+          "name": "MySQL account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst data = $input.first().json;\n\n// 1. Extract Groq response content.\nconst content =\n  data.choices?.[0]?.message?.content ??\n  data.body?.choices?.[0]?.message?.content ??\n  data.output?.choices?.[0]?.message?.content ??\n  data.message?.content ??\n  data.content ??\n  data.response;\n\nif (content === undefined || content === null) {\n  throw new Error(\"Groq response content not found.\");\n}\n\n// 2. Parse SQL from Groq response.\nlet sql = \"\";\n\nif (typeof content === \"object\") {\n  sql = content.sql ?? \"\";\n} else {\n  let cleaned = String(content)\n    .replace(/^```(?:json|sql)?\\s*/i, \"\")\n    .replace(/\\s*```$/i, \"\")\n    .trim();\n\n  try {\n    const parsed = JSON.parse(cleaned);\n    sql = parsed.sql ?? \"\";\n  } catch {\n    sql = cleaned;\n  }\n}\n\n// 3. Check SQL exists.\nif (typeof sql !== \"string\" || !sql.trim()) {\n  throw new Error(\n    \"Groq returned an empty SQL query. Check the HTTP Request input and user question.\"\n  );\n}\n\nsql = sql.trim().replace(/;\\s*$/, \"\");\n\n// 4. Allow SELECT only.\nif (!/^SELECT\\b/i.test(sql)) {\n  throw new Error(\"Only SELECT queries are permitted.\");\n}\n\n// 5. Reject multiple statements.\nif (sql.includes(\";\")) {\n  throw new Error(\"Multiple SQL statements are not permitted.\");\n}\n\n// 6. Reject SQL comments.\nif (/--|\\/\\*|\\*\\//.test(sql)) {\n  throw new Error(\"SQL comments are not permitted.\");\n}\n\n// 7. Reject unsafe SQL operations.\nif (/\\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|TRUNCATE|REPLACE|GRANT|REVOKE|CALL|EXEC|INTO|UNION|SLEEP|BENCHMARK)\\b/i.test(sql)) {\n  throw new Error(\"Unsafe SQL operation detected.\");\n}\n\n// 8. Restrict approved tables.\nconst allowedTables = [\"students\", \"mentors\", \"courses\"];\n\nconst tableMatches = [\n  ...sql.matchAll(\n    /\\b(?:FROM|JOIN)\\s+`?([a-zA-Z_][a-zA-Z0-9_]*)`?/gi\n  )\n];\n\nif (tableMatches.length === 0) {\n  throw new Error(\"No approved table found.\");\n}\n\nfor (const match of tableMatches) {\n  if (!allowedTables.includes(match[1].toLowerCase())) {\n    throw new Error(\"Table not permitted: \" + match[1]);\n  }\n}\n\n// 9. Require LIMIT between 1 and 100.\nconst limitMatch = sql.match(/\\bLIMIT\\s+(\\d+)\\s*$/i);\n\nif (!limitMatch) {\n  throw new Error(\"A LIMIT clause is required.\");\n}\n\nconst limitValue = Number(limitMatch[1]);\n\nif (limitValue < 1 || limitValue > 100) {\n  throw new Error(\"LIMIT must be between 1 and 100.\");\n}\n\n// 10. Return validated SQL.\nreturn [\n  {\n    json: {\n      sql: sql\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        704,
+        336
+      ],
+      "id": "91ed355a-9c02-4773-949c-da7c0e07c10c",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nreturn [\n  {\n    json: {\n      received_data: $json,\n      available_keys: Object.keys($json)\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1152,
+        336
+      ],
+      "id": "9165cbbe-78f5-4252-89ff-e8cd98c55197",
+      "name": "Code in JavaScript1"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "37b009ca-58f0-429e-a9e0-e61e649ce18a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "c2e03cba7273f4a5dfab6ccbac201aa4dd44f879f6e26285c6afe95313fca651"
+  },
+  "nodeGroups": [],
+  "id": "Y0O8ELyqXfD1AiBz",
+  "tags": []
+}

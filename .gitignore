@@ -1,0 +1,47 @@
+
+# Dependencies
+node_modules/
+.pnp/
+.pnp.js
+
+# Next.js
+.next/
+out/
+build/
+dist/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Logs
+*.log
+npm-debug.log*
+
+# IDE
+.vscode/
+.idea/
+
+# Operating system
+.DS_Store
+Thumbs.db
+
+# Database files and backups
+*.sql
+*.sqlite
+*.db
+*.dump
+*.bak
+
+# Credentials and sensitive files
+credentials.json
+secrets/
+*.pem
+*.key

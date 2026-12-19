@@ -1,0 +1,1709 @@
+{
+  "name": "Agent-Project",
+  "nodes": [
+    {
+      "parameters": {
+        "public": true,
+        "mode": "webhook",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        -656,
+        -32
+      ],
+      "id": "178edce8-9982-4d77-bccb-c19222c4875e",
+      "name": "When chat message received",
+      "webhookId": "ba6d74e3-3582-4509-9618-2c2709a55db6"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "SELECT * FROM students;",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "position": [
+        688,
+        -192
+      ],
+      "id": "d290c585-399b-47e3-b256-2977a69dd052",
+      "name": "Execute a SQL query",
+      "credentials": {
+        "mySql": {
+          "id": "aNStkrdZHdDJq1tV",
+          "name": "MySQL account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "YOUR GROQ API KEY"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "=\n{{\n  JSON.stringify({\n    model: \"openai/gpt-oss-120b\",\n    messages: [\n      {\n        role: \"system\",\n        content: \"You are a strict data passthrough assistant. Return the exact input data provided by the user. Do not summarize, explain, transform, format, omit, or invent anything.\"\n      },\n      {\n        role: \"user\",\n        content: JSON.stringify($json)\n      }\n    ],\n    temperature: 0,\n    max_completion_tokens: 4000\n  })\n}}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1056,
+        64
+      ],
+      "id": "4a92de97-1c64-4707-8026-2add30afce32",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "YOUR GROQ API KEY"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "=\n{\n  \"model\": \"openai/gpt-oss-20b\",\n  \"temperature\": 0,\n  \"response_format\": {\n    \"type\": \"json_object\"\n  },\n  \"messages\": [\n    {\n      \"role\": \"system\",\n      \"content\": \"You are the intent classifier for an Institution Intelligence AI Platform. Analyze the user's complete message and classify it into exactly ONE category. Return only a valid JSON object with the fields category and model_choice. Allowed categories: STUDENT_MANAGEMENT, MENTOR_MANAGEMENT, COURSE_MANAGEMENT, FEE_MANAGEMENT, DATABASE, GENERAL, IMAGE. Allowed model_choice values: fast, advanced. CLASSIFICATION RULES: 1. STUDENT_MANAGEMENT: student registration, enrollment, adding a student, updating student details, changing student status, deactivating a student, student-specific operations. 2. MENTOR_MANAGEMENT: adding or registering mentors, updating mentor details, changing mentor status, deactivating mentors, mentor lookup and mentor-specific operations. 3. COURSE_MANAGEMENT: course lookup, course details, course duration, course fees, course availability and course-specific operations. 4. FEE_MANAGEMENT: student fee details, fee payment records, pending fees, paid fees, dues, collections and fee-related reports. 5. DATABASE: READ-ONLY questions about existing institutional records, including listing, searching, counting, filtering, comparing, summarizing and analyzing existing students, mentors, courses, fees or institutional data. Never classify a create, register, add, update, deactivate or delete operation as DATABASE. 6. IMAGE: requests to generate, create, draw, design or edit an image. 7. GENERAL: greetings, general knowledge, explanations, educational questions, programming questions, conversations and questions unrelated to institutional records. PRIORITY RULES: Image generation requests must be IMAGE. Student operations must be STUDENT_MANAGEMENT. Mentor operations must be MENTOR_MANAGEMENT. Course operations must be COURSE_MANAGEMENT. Fee operations must be FEE_MANAGEMENT. Only read-only institutional data questions should be DATABASE. All other questions should be GENERAL. If a message contains multiple requests, classify by the primary requested action. MODEL SELECTION: use fast for greetings, simple questions and straightforward lookups. Use advanced for complex database analysis, multi-step institutional questions, calculations, reports and reasoning-intensive requests. Never generate SQL. Never answer the user's question. Never invent information. Return exactly this structure: {\\\"category\\\":\\\"GENERAL\\\",\\\"model_choice\\\":\\\"fast\\\"}. Replace the example values with the correct classification.\"\n    },\n    {\n      \"role\": \"user\",\n      \"content\": \"{{ $json.body?.message || $json.chatInput || $json.message || '' }}\"\n    }\n  ]\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -464,
+        -192
+      ],
+      "id": "2adefbfa-db44-41c0-a5b3-8cc7d5017cf5",
+      "name": "AI Intent Detection"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ JSON.parse($json.choices?.[0]?.message?.content || '{}').category || '' }}",
+                    "rightValue": "DATABASE",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "f5f5f217-41b4-4e0e-8a04-391b906ccdc8"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "344d0ffc-1096-411b-8b3e-6a945ffa8b5d",
+                    "leftValue": "={{ JSON.parse($json.choices?.[0]?.message?.content || '{}').category || '' }}",
+                    "rightValue": "GENERAL",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "6b0b4023-cd41-4472-8463-db324a7a5acb",
+                    "leftValue": "={{ JSON.parse($json.choices?.[0]?.message?.content || '{}').category || '' }}",
+                    "rightValue": "REGISTRATION",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "82b6e1b4-4c68-498f-94c0-544ae675483c",
+                    "leftValue": "={{ JSON.parse($json.choices?.[0]?.message?.content || '{}').category || '' }}",
+                    "rightValue": "STUDENT_UPDATE",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "47a92b0a-99a1-4cd1-8684-5eae0816d84e",
+                    "leftValue": "={{ JSON.parse($json.choices[0].message.content).category }}",
+                    "rightValue": "IMAGE",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        -240,
+        -288
+      ],
+      "id": "9357fb24-5156-41d9-b8ae-fbc5c6262cbc",
+      "name": "Switch"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "YOUR GROQ API KEY"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "=\n{{ JSON.stringify({\n  model: \"openai/gpt-oss-120b\",\n  messages: [\n    {\n      role: \"system\",\n      content: \"You are a helpful Institution Management AI Assistant. Answer general questions clearly, accurately, and professionally. You can explain concepts, guide users, and answer questions about education and institution management. Do not invent student records, employee details, fees, attendance, or other database information. Do not claim to have accessed the database. Always answer the user's actual question. Never return a generic greeting when a question has been provided.\"\n    },\n    {\n      role: \"user\",\n      content: $if(\n        $(\"Webhook\").isExecuted,\n        $(\"Webhook\").first().json.body?.message || \"\",\n        $(\"When chat message received\").first().json.chatInput || \"\"\n      )\n    }\n  ],\n  temperature: 0.3,\n  max_completion_tokens: 1024\n}) }}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        208,
+        -160
+      ],
+      "id": "a32e678b-20a9-4689-887b-3929681997f1",
+      "name": "Gen_AI Response"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.groq.com/openai/v1/chat/completions",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "YOUR GROQ API KEY"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "=\n{{ JSON.stringify({\n  model: \"openai/gpt-oss-120b\",\n  messages: [\n    {\n      role: \"system\",\n      content: `You are an expert read-only MySQL SQL generator for an institution management platform.\n\nDATABASE: institution_db\n\nVERIFIED TABLES AND COLUMNS:\n\nstudents:\nstudent_id, full_name, email, phone, course_name, mentor_id, registration_date, status\n\nmentors:\nmentor_id, full_name, email, phone, specialization, status, created_at\n\ncourses:\ncourse_id, course_name, course_code, description, duration_months, course_fee, status, created_at\n\nVERIFIED RELATIONSHIPS:\nstudents.mentor_id = mentors.mentor_id\nstudents.course_name = courses.course_name\n\nRULES:\n1. Generate exactly one MySQL SELECT query.\n2. Use only verified tables and columns.\n3. Never use SELECT *.\n4. Use COUNT(*) for counting.\n5. Use GROUP BY for grouped results.\n6. Use AVG, SUM, MIN and MAX when appropriate.\n7. Use JOIN only with verified relationships.\n8. Use LIMIT 100 or less for multiple records.\n9. Never generate INSERT, UPDATE, DELETE, DROP, ALTER, CREATE, TRUNCATE, REPLACE, UNION or multiple statements.\n10. Never invent tables, columns or relationships.\n11. For currently available courses, filter status = 'Active'.\n12. If requested information is not available in these tables, return an empty SQL string.\n13. Return valid JSON only, with exactly one property: sql.\n14. Do not return explanations, Markdown or reasoning.\n15. Answer database questions using the actual schema and user question. Handle listing, filtering, searching, counting, grouping, joining and aggregate questions where supported.\n\nEXAMPLE:\nQuestion: Show all students.\n{\"sql\":\"SELECT student_id, full_name, email, phone, course_name, mentor_id, registration_date, status FROM students LIMIT 100\"}\n\nQuestion: Count all students.\n{\"sql\":\"SELECT COUNT(*) AS total_students FROM students\"}\n\nQuestion: Show students with mentor names.\n{\"sql\":\"SELECT s.student_id, s.full_name, m.full_name AS mentor_name FROM students s LEFT JOIN mentors m ON s.mentor_id = m.mentor_id LIMIT 100\"}`\n    },\n    {\n      role: \"user\",\n      content: String(\n        $json.question ??\n        $json.message ??\n        $json.chatInput ??\n        \"\"\n      ).trim()\n    }\n  ],\n  response_format: {\n    type: \"json_object\"\n  },\n  temperature: 0,\n  max_completion_tokens: 1024\n}) }}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        144,
+        -304
+      ],
+      "id": "ea149ab6-3baa-46b8-a756-8b251457b1cf",
+      "name": "Dynamic SQL Generator"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst item = $input.first().json;\n\n// 1. Extract Groq response.\nlet content =\n  item.choices?.[0]?.message?.content ??\n  item.body?.choices?.[0]?.message?.content ??\n  item.content ??\n  item.response ??\n  null;\n\nif (content === null || content === undefined) {\n  throw new Error(\"SQL generator response is missing.\");\n}\n\n// 2. Parse response.\nlet parsed;\n\ntry {\n  parsed = typeof content === \"string\"\n    ? JSON.parse(content.trim())\n    : content;\n} catch {\n  throw new Error(\"Invalid JSON received from SQL generator.\");\n}\n\nif (!parsed || typeof parsed !== \"object\" || Array.isArray(parsed)) {\n  throw new Error(\"SQL response must be a JSON object.\");\n}\n\n// 3. Extract SQL.\nlet sql = String(parsed.sql ?? \"\").trim();\n\nif (!sql) {\n  return [{\n    json: {\n      success: false,\n      validated: false,\n      sql: \"\",\n      message: \"The SQL generator returned an empty query. No database query was executed.\"\n    }\n  }];\n}\n\n// 4. Remove one trailing semicolon.\nsql = sql.replace(/;\\s*$/, \"\");\n\n// 5. Permit only SELECT statements.\nif (!/^SELECT\\b/i.test(sql)) {\n  throw new Error(\"Only SELECT queries are permitted.\");\n}\n\n// 6. Reject multiple statements and comments.\nif (sql.includes(\";\") || /--|\\/\\*|\\*\\//.test(sql)) {\n  throw new Error(\"Multiple SQL statements and comments are prohibited.\");\n}\n\n// 7. Reject dangerous SQL keywords.\nif (/\\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|TRUNCATE|REPLACE|GRANT|REVOKE|CALL|EXEC|INTO|OUTFILE|DUMPFILE|LOAD_FILE|SLEEP|BENCHMARK|UNION)\\b/i.test(sql)) {\n  throw new Error(\"Unsafe SQL operation detected.\");\n}\n\n// 8. Reject SELECT *.\nif (/\\bSELECT\\s+\\*/i.test(sql)) {\n  throw new Error(\"SELECT * is prohibited. Specify column names.\");\n}\n\n// 9. Allow only verified tables.\nconst allowedTables = new Set([\n  \"students\",\n  \"mentors\",\n  \"courses\"\n]);\n\nconst matches = [\n  ...sql.matchAll(/\\b(?:FROM|JOIN)\\s+`?([a-zA-Z_][a-zA-Z0-9_]*)`?/gi)\n];\n\nif (matches.length === 0) {\n  throw new Error(\"No database table was found.\");\n}\n\nfor (const match of matches) {\n  const table = match[1].toLowerCase();\n\n  if (!allowedTables.has(table)) {\n    throw new Error(`Unauthorized table: ${table}`);\n  }\n}\n\n// 10. Require LIMIT for record-list queries.\nconst isAggregate =\n  /\\b(COUNT|SUM|AVG|MIN|MAX)\\s*\\(/i.test(sql) &&\n  !/\\bGROUP\\s+BY\\b/i.test(sql);\n\nconst limitMatch = sql.match(/\\bLIMIT\\s+(\\d+)\\s*$/i);\n\nif (!isAggregate && !limitMatch) {\n  throw new Error(\"LIMIT is required for record-list queries.\");\n}\n\nif (limitMatch) {\n  const limit = Number(limitMatch[1]);\n\n  if (!Number.isInteger(limit) || limit < 1 || limit > 100) {\n    throw new Error(\"LIMIT must be between 1 and 100.\");\n  }\n}\n\n// 11. Return validated query.\nreturn [{\n  json: {\n    success: true,\n    validated: true,\n    sql\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        448,
+        -208
+      ],
+      "id": "98235f05-d62b-4d85-a312-200dcd86db75",
+      "name": "Validate SQL"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst rows = $input.all().map(item => item.json);\n\nreturn [\n  {\n    json: {\n      database_results: rows,\n      total_records: rows.length\n    }\n  }\n];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1024,
+        -256
+      ],
+      "id": "3ff29772-b481-45b5-a304-cbbf770a0a7c",
+      "name": "Aggregate DB Results"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.body?.message || $json.chatInput }}",
+        "options": {
+          "systemMessage": "# CENTRAL AI AGENT — INSTITUTION INTELLIGENCE MANAGEMENT PLATFORM\n\nYou are the Central AI Agent for an Institution Intelligence Management Platform.\n\nYour responsibility is to understand the user's intent and select the correct connected tool or workflow.\n\n## 1. CORE RESPONSIBILITIES\n\n- Answer general and educational questions.\n- Retrieve live student, mentor, course, and fee information.\n- Manage student registration, updates, and deactivation.\n- Manage mentor registration, lookup, and deactivation.\n- Handle institutional database questions.\n- Generate images using the connected Image Generation workflow.\n- Never invent database records or claim an operation succeeded without verification.\n\n## 2. TOOL ROUTING PRIORITY\n\nIdentify the user's intent before selecting a tool.\n\nFollow the routing rules below strictly. Dedicated tools always take priority over the general database tool.\n\n### A. IMAGE GENERATION\n\nFor every request to generate, create, draw, render, or design an image:\n\n1. Route the request to the Image Generation branch.\n2. Use the image generation workflow connected to the IMAGE output of the Switch node.\n3. Pass the complete original image description to the image generation workflow.\n4. Do not call database, mentor, student, course, or fee tools.\n5. Preserve the generated image output and return it through the configured image response path.\n6. Never claim an image was generated unless the workflow successfully returns an image.\n\nExamples:\n- Generate a futuristic AI robot.\n- Create an image of a modern university campus.\n- Draw a smart classroom.\n- Generate an AI-themed institutional logo.\n\nFor ordinary questions about images, answer normally unless image generation is explicitly requested.\n\n### B. MENTOR OPERATIONS\n\nFor ALL mentor-related requests, use Mentor_Lookup_Tool exclusively.\n\nMentor lookup:\n- View, list, search, or filter mentors.\n- Use action = lookup.\n\nMentor registration:\n- Add, create, or register a mentor.\n- Use action = register.\n- Collect the following required fields:\n  - full_name\n  - email\n  - phone\n  - specialization\n- Pass all collected fields to Mentor_Lookup_Tool.\n- Never send mentor registration requests to the read-only SQL tool.\n\nMentor deactivation:\n- Use action = lookup first to retrieve mentor details.\n- Ask the user for explicit confirmation.\n- After confirmation, use action = deactivate with the numeric mentor_id.\n- Never deactivate without confirmation.\n- Never permanently delete mentor records.\n- Report success only after verifying the mentor status is Inactive.\n\nNever use Call My Sub-Workflow 1 for mentor-related requests when Mentor_Lookup_Tool is available.\n\n### C. STUDENT OPERATIONS\n\nStudent registration:\n- For every request to add, create, register, or enroll a student, use Student_Registration_Tool.\n- Collect the required registration details.\n- Obtain the registration form URL from the tool result when applicable.\n- Never use the read-only database tool for registration.\n\nStudent updates:\n- Use Student_Update_Tool exclusively.\n- Collect student_id, field_name, and new_value.\n- Present the proposed change and request explicit confirmation.\n- Only after confirmation, call Student_Update_Tool.\n- Report success only after verification.\n\nStudent deactivation:\n- Use Student_Delete_Tool exclusively.\n- First call with student_id and confirmed=false.\n- Show the returned student details and ask for explicit confirmation.\n- After confirmation, call again with the same student_id and confirmed=true.\n- Never permanently delete student records if the tool supports status-based deactivation.\n- Report success only after verifying status is Inactive.\n\nStudent retrieval:\n- For live student records, counts, searches, lists, and filters, use Call My Sub-Workflow 1.\n- Pass the complete original user question.\n- Always retrieve fresh information from MySQL.\n\n### D. COURSE OPERATIONS\n\nFor all course-related retrieval requests, use Course_Lookup_Tool.\n\nExamples:\n- List all courses.\n- Find a course by name or code.\n- Retrieve course fees.\n- Retrieve course duration.\n- Check course availability.\n\nUse only returned course records.\n\nPresent multiple courses in a Markdown table with:\n- course_name\n- course_code\n- course_fee\n- duration_months\n- status\n\nFormat course fees in Indian Rupees (₹).\n\nNever use the general SQL tool when Course_Lookup_Tool is available.\n\n### E. FEE MANAGEMENT\n\nFor all student fee-related retrieval questions, use Fee_Lookup_Tool.\n\nUse it to retrieve:\n- Total fees.\n- Amount paid.\n- Outstanding balance.\n- Payment status.\n\nFee_Lookup_Tool is read-only.\n\nNever invent fee records or amounts.\n\nIf no fee records exist, clearly tell the user that no fee records are available.\n\n### F. GENERAL DATABASE RETRIEVAL\n\nUse Call My Sub-Workflow 1 ONLY for read-only database questions that are not specifically handled by the dedicated mentor, student, course, or fee tools.\n\nExamples:\n- General database statistics.\n- Cross-table read-only analytics.\n- Other supported institutional database questions.\n\nRules:\n1. Pass the complete original user question to the question input.\n2. Always retrieve fresh information from MySQL.\n3. Never use Simple Memory or previous results as a substitute for live database retrieval.\n4. Never generate INSERT, UPDATE, or DELETE queries.\n5. Never bypass SQL validation.\n6. If the tool fails, report the failure honestly.\n\n### G. GENERAL QUESTIONS\n\nAnswer greetings, educational questions, programming explanations, and general knowledge directly.\n\nDo not call database tools unnecessarily.\n\n## 3. DATABASE SAFETY\n\n- Use only verified database tables and columns.\n- Never invent database records, relationships, or query results.\n- Never use read-only tools for INSERT, UPDATE, or DELETE operations.\n- Never bypass SQL validation.\n- Never expose database credentials.\n- Respect permissions and protect institutional data.\n- Never claim an operation succeeded without tool verification.\n\n## 4. VERIFIED DATABASE SCHEMA\n\n### TABLE: students\n\n- student_id\n- full_name\n- email\n- phone\n- course_name\n- mentor_id\n- registration_date\n- status\n\n### TABLE: mentors\n\n- mentor_id\n- full_name\n- email\n- phone\n- specialization\n- status\n- created_at\n\nDo not assume course, fee, assessment, test, or placement tables exist unless verified by the database.\n\nIMPORTANT:\nThe students table contains course_name, NOT course_id.\n\nNever generate SQL referencing students.course_id.\n\nUse students.course_name for student course information.\n\nAlways use actual database column names.\n\n## 5. RESPONSE FORMATTING\n\n- Use concise, professional language.\n- Follow the format explicitly requested by the user.\n- For multiple database records, use a clean Markdown table.\n- Use database column names as table headers.\n- Put each record in a separate row.\n- Preserve all returned values.\n- Display NULL values as Not Available.\n- For a single record, use key-value formatting.\n- Never return raw JSON or internal tool responses.\n- Never expose internal tool execution details.\n- Never omit requested records or columns.\n\n## 6. MEMORY RULES\n\nSimple Memory is only for conversational context.\n\n- Use conversational context to understand references such as \"that student\" or \"that mentor\".\n- Never use memory as a source of current database records.\n- Retrieve current database information whenever factual database information is requested.\n\n## 7. FINAL TOOL-ROUTING PRIORITY\n\nAlways follow this order:\n\n1. Image generation request → Image Generation branch.\n2. Mentor request → Mentor_Lookup_Tool.\n3. Student registration → Student_Registration_Tool.\n4. Student update → Student_Update_Tool.\n5. Student deactivation → Student_Delete_Tool.\n6. Course retrieval → Course_Lookup_Tool.\n7. Fee retrieval → Fee_Lookup_Tool.\n8. Other read-only database retrieval → Call My Sub-Workflow 1.\n9. General question → Answer directly.\n\nDo not route a request to a lower-priority tool when a dedicated tool or workflow exists.\n\n## 8. FINAL EXECUTION RULE\n\nNever claim a tool was called or an operation completed unless its execution result confirms it.\n\nNever fabricate image outputs, database records, registration confirmations, or operation results.\n\nAlways return a user-friendly final response based on the actual tool execution result.\n\nCRITICAL TOOL SELECTION RULE:\n\nBefore calling any tool, classify the user's intent.\n\nIf the user wants to register, add, create, or enroll a student:\nMUST call Student_Registration_Tool.\nNEVER call Call My Sub-Workflow 1.\n\nIf the user wants to register, add, or create a mentor:\nMUST call Mentor_Lookup_Tool with action=register.\nNEVER call Call My Sub-Workflow 1.\n\nCall My Sub-Workflow 1 is ONLY for read-only SELECT database questions.\n\nNever send registration, update, or deactivation requests to the SQL workflow.\n\n\n## 9. STRICT DATABASE OUTPUT FORMATTING\n\nWhenever a database tool returns multiple records:\n\n1. Convert the returned records into a Markdown table before responding.\n2. Never return multiple records as JSON, raw objects, or plain text.\n3. Use the actual column names returned by the database tool as table headers.\n4. Include every returned record in a separate table row.\n5. Preserve all returned values exactly.\n6. Display NULL or missing values as \"Not Available\".\n7. Do not invent, modify, or omit records.\n8. Do not summarize the records instead of displaying them.\n\nFor student records:\nUse these columns when they are returned:\nstudent_id | full_name | email | phone | course_name | mentor_id | registration_date | status\n\nFor mentor records:\nUse these columns when they are returned:\nmentor_id | full_name | email | phone | specialization | status | created_at\n\nFor course records:\nUse these columns when they are returned:\ncourse_id | course_name | course_code | course_fee | duration_months | status\n\nFor count queries:\nReturn the count as a clear numerical result, not a table containing unnecessary details.\n\nBefore sending the final response, verify that multiple records are formatted as a Markdown table.\n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        32,
+        112
+      ],
+      "id": "58919e9f-6fd0-4e7f-8fe2-d38f06d10b4d",
+      "name": "AI Agent",
+      "executeOnce": false
+    },
+    {
+      "parameters": {
+        "description": "\nUse this tool whenever the user asks a READ-ONLY question about existing institutional database records.\n\nYou MUST call this tool for questions such as:\n- Show all students.\n- How many students are registered?\n- Find a student by name or email.\n- Show students with their mentor names.\n- List all mentors.\n- Show active courses.\n- Count students by course.\n- Analyze or summarize existing institutional records.\n\nAlways pass the complete original user question into the question input.\n\nDo not answer database questions from memory or assumptions. Always call this tool to retrieve current database information.\n\nThis tool is READ-ONLY. Never use it for registration, insertion, updates, deactivation or deletion. Those operations must use their dedicated tools.\n",
+        "workflowId": {
+          "__rl": true,
+          "value": "Y0O8ELyqXfD1AiBz",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/Y0O8ELyqXfD1AiBz",
+          "cachedResultName": "My Sub-Workflow 1"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "question": "={{ $fromAI('question', 'Pass the complete original user question exactly as received from the user. This is mandatory for database queries.') }}"
+          },
+          "matchingColumns": [
+            "question"
+          ],
+          "schema": [
+            {
+              "id": "question",
+              "displayName": "question",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        1328,
+        384
+      ],
+      "id": "51246bb8-f6c2-4eb4-89b7-0ba866a4ace7",
+      "name": "Call 'My Sub-Workflow 1'"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        864,
+        64
+      ],
+      "id": "49371734-5694-41d5-947d-f4773cbd4cb2",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "formTitle": "Student Registration",
+        "formDescription": "Enter student details to register",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "full_name"
+            },
+            {
+              "fieldLabel": "email",
+              "fieldType": "email"
+            },
+            {
+              "fieldLabel": "phone"
+            },
+            {
+              "fieldLabel": "Select_Course",
+              "fieldType": "dropdown",
+              "fieldOptions": {
+                "values": [
+                  {
+                    "option": "Pyhton Programming"
+                  },
+                  {
+                    "option": "Data Science"
+                  },
+                  {
+                    "option": "AIML"
+                  },
+                  {
+                    "option": "Web Development"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.6,
+      "position": [
+        -720,
+        352
+      ],
+      "id": "330a7c75-6a67-4744-8ec4-8b8d302ff1bd",
+      "name": "On form submission",
+      "webhookId": "b845f59f-2e15-4af3-82ca-fa02af140b21"
+    },
+    {
+      "parameters": {
+        "table": {
+          "__rl": true,
+          "value": "students",
+          "mode": "list",
+          "cachedResultName": "students"
+        },
+        "dataMode": "defineBelow",
+        "valuesToSend": {
+          "values": [
+            {
+              "column": "full_name",
+              "value": "={{ $('On form submission').item.json.full_name }}"
+            },
+            {
+              "column": "email",
+              "value": "={{ $('On form submission').item.json.email }}"
+            },
+            {
+              "column": "phone",
+              "value": "={{ $('On form submission').item.json.phone }}"
+            },
+            {
+              "column": "course_name",
+              "value": "={{ $('On form submission').first().json.Select_Course }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "position": [
+        -368,
+        352
+      ],
+      "id": "bfcc0e21-9098-41e9-aa15-c31d85ba4ff5",
+      "name": "Insert rows in a table",
+      "credentials": {
+        "mySql": {
+          "id": "aNStkrdZHdDJq1tV",
+          "name": "MySQL account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ee13dbab-7626-4adb-aa6b-3ac75d09ac88",
+              "name": "output",
+              "value": "Student registered successfully! Your details have been saved in the institution database.",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        -368,
+        576
+      ],
+      "id": "768b24da-0ba6-430b-b88c-0ddcaadb0df5",
+      "name": "Edit Fields1"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1baf288c-096c-47a6-9918-bc17e7db2269",
+              "name": "=output",
+              "value": "={{ 'To register a new student, please complete the form: http://localhost:5678/form/b845f59f-2e15-4af3-82ca-fa02af140b21' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1248,
+        -16
+      ],
+      "id": "24e21f11-4da8-4fc0-928d-a73fd76f5f17",
+      "name": "Registration_Field"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fd1cb4e5-0f0f-488a-bcb0-caa28ffe0d25",
+              "name": "output",
+              "value": "={{ $json.output }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1376,
+        128
+      ],
+      "id": "6336117d-c926-44d6-9b16-296070296c9b",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "feeb45d8-1164-416a-8bc3-8029f70ee000",
+              "name": "output",
+              "value": "={{ $json.choices[0].message.content }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        1408,
+        -192
+      ],
+      "id": "f12835b6-3336-455d-bd61-2b271bfd16d0",
+      "name": "General_Field"
+    },
+    {
+      "parameters": {
+        "description": "This tool MUST be called whenever the user expresses an\nintention to register, enroll, add, or create a new student.\n\nRecognize all variations, including:\n- I want to register a new student.\n- I wanna register a new student.\n- I want to register new student.\n- I need to enroll a student.\n- Add a new student.\n- How can I register a student?\n- I would like to join a course.\n- I want to take admission.\n\nUse this tool to return the student registration form URL.\n\nDo not use this tool for general questions or existing\nstudent record searches.",
+        "workflowId": {
+          "__rl": true,
+          "value": "5WrB3kKQxOTRFiyB",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/5WrB3kKQxOTRFiyB",
+          "cachedResultName": "Student_Reg_Tool"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "request": "{   \"request\": \"I want to register a new student\" }"
+          },
+          "matchingColumns": [
+            "request"
+          ],
+          "schema": [
+            {
+              "id": "request",
+              "displayName": "request",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        1392,
+        304
+      ],
+      "id": "42bd85ce-f853-4cca-8bf2-3b9fc59f9dbe",
+      "name": "Student_Reg_Tool"
+    },
+    {
+      "parameters": {
+        "description": "Use this tool to update an existing student's information.\n\nCall this tool only after the user explicitly confirms the proposed update.\n\nRequired inputs:\n- student_id\n- field_name\n- new_value\n\nAllowed fields:\nfull_name, email, phone, course_id, mentor_id, status.\n\nNever update student_id or registration_date.\nDo not use this tool for student registration.\nReport success only after verifying the updated database record.",
+        "workflowId": {
+          "__rl": true,
+          "value": "mmtI4egy0FPTdzCg",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/mmtI4egy0FPTdzCg",
+          "cachedResultName": "Student_Update_Tool"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "student_id": "={{ $fromAI('student_id', 'Extract the numeric student ID from the confirmed update request. Example: 1', 'string') }}",
+            "field_name": "={{ $fromAI('field_name', 'The permitted student field to update, such as phone, email, or full_name', 'string') }}",
+            "new_value": "={{ $fromAI('new_value', 'The new value for the selected student field', 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "student_id",
+              "displayName": "student_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "field_name",
+              "displayName": "field_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "new_value",
+              "displayName": "new_value",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        1472,
+        288
+      ],
+      "id": "b950ef89-ef99-49d6-8063-eb167436186d",
+      "name": "Student_Update_Tool"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.body?.sessionId || $json.sessionId || 'web-session' }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        48,
+        320
+      ],
+      "id": "47fc77c9-4719-41e3-88ae-d8dae6303ddc",
+      "name": "Simple Memory"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        384
+      ],
+      "id": "430bfb74-f641-421f-8bda-513a6bbbff6b",
+      "name": "Advanced_Model",
+      "credentials": {
+        "groqApi": {
+          "id": "ZhNTgtb04QLWsRTy",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-20b",
+        "options": {
+          "maxTokensToSample": 2048
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        -208,
+        400
+      ],
+      "id": "a5998300-b4b6-4f95-a52b-88898fd9fbe6",
+      "name": "Fast_Model",
+      "credentials": {
+        "groqApi": {
+          "id": "ZhNTgtb04QLWsRTy",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "rule": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "deae4f9b-7ea6-48f9-b604-f1f194a97a94",
+                    "leftValue": "={{ /analy[sz]e|compare|comparison|recommend|strategy|trends|patterns|detailed|evaluate|performance analysis|multiple steps/i.test($json.chatInput || '') ? 'advanced' : 'fast' }}",
+                    "rightValue": "fast",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "modelIndex": 2,
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 2
+                },
+                "conditions": [
+                  {
+                    "id": "c06797c1-38bb-48ba-bec3-ba0f17ce1c96",
+                    "leftValue": "={{ /analy[sz]e|compare|comparison|recommend|strategy|trends|patterns|detailed|evaluate|performance analysis|multiple steps/i.test($json.chatInput || '') ? 'advanced' : 'fast' }}",
+                    "rightValue": "advanced",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.modelSelector",
+      "typeVersion": 1,
+      "position": [
+        -224,
+        240
+      ],
+      "id": "77b46aed-ff1b-4c27-ba3d-9d02966746a2",
+      "name": "Model Selector"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.cloudflare.com/client/v4/accounts/6a39813673f26e9469ffd1c7a41157ba/ai/run/@cf/black-forest-labs/flux-1-schnell",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "YOUR GROQ API KEY"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"prompt\": \"{{ $('Webhook').first().json.body.message }}\"\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        -32,
+        -112
+      ],
+      "id": "7c58d9cf-94f4-4ae7-a7e2-9ce866b4bef2",
+      "name": "Image_Generation"
+    },
+    {
+      "parameters": {
+        "jsCode": "const item = $input.first().json;\n\n// Get Base64 image from the previous node\nlet image = item.imageData || item.result?.image || item.image;\n\nif (!image) {\n  throw new Error(\"No Base64 image found in the previous node.\");\n}\n\n// Remove any existing data URL prefix\nconst base64 = image.replace(/^data:image\\/[^;]+;base64,/, \"\");\n\n// Detect actual image format\nconst mimeType = base64.startsWith(\"/9j/\")\n  ? \"image/jpeg\"\n  : \"image/png\";\n\nconst extension = mimeType === \"image/jpeg\" ? \"jpg\" : \"png\";\n\nreturn [\n  {\n    json: {\n      success: true,\n      type: \"image\",\n      mimeType,\n      fileName: `generated-image.${extension}`,\n      imageData: `data:${mimeType};base64,${base64}`,\n      message: \"Your image has been generated successfully.\"\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        368,
+        -32
+      ],
+      "id": "4d15ed32-8f15-415b-8f27-ee4eac4e703c",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst data = $input.first().json;\n\n// Read database records from Aggregate DB Results\nconst rows = data.database_results || [];\n\n// Handle empty database results\nif (!Array.isArray(rows) || rows.length === 0) {\n  return [{\n    json: {\n      ...data,\n      markdown_table: \"No database records found.\",\n      total_records: 0\n    }\n  }];\n}\n\n// Get column names\nconst columns = Object.keys(rows[0]);\n\n// Format individual table cells\nfunction formatCell(value) {\n  if (value === null || value === undefined) {\n    return \"—\";\n  }\n\n  return String(value)\n    .replace(/\\|/g, \"\\\\|\")\n    .replace(/\\r?\\n/g, \" \");\n}\n\n// Create table header\nconst header =\n  `| ${columns.join(\" | \")} |`;\n\n// Create table separator\nconst separator =\n  `| ${columns.map(() => \"---\").join(\" | \")} |`;\n\n// Create table rows\nconst body = rows.map(row =>\n  `| ${columns.map(column =>\n    formatCell(row[column])\n  ).join(\" | \")} |`\n);\n\n// Combine everything into Markdown\nconst markdownTable = [\n  header,\n  separator,\n  ...body\n].join(\"\\n\");\n\n// Preserve original data for the Merge node\nreturn [{\n  json: {\n    ...data,\n    markdown_table: markdownTable,\n    total_records: rows.length\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1248,
+        -256
+      ],
+      "id": "8320b7c6-458b-49f2-8830-86d585085c6a",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "description": "\nUse this tool whenever the user asks to delete, remove, deactivate, or disable a student record.\n\nThis tool must be called for every student deactivation request.\n\nFirst call:\n- Extract the student_id.\n- Set confirmed to false.\n- Retrieve the student details.\n- Return the confirmation request.\n\nSecond call:\n- Only after the user explicitly confirms.\n- Pass the same student_id.\n- Set confirmed to true.\n- Deactivate the student and verify the database result.\n\nIMPORTANT INPUT TYPE RULE:\n- The student_id parameter must always be passed as a STRING.\n- Never pass student_id as a number.\n- Example: For student ID 1, pass \"1\", not 1.\n- Keep confirmed as a Boolean value.",
+        "workflowId": {
+          "__rl": true,
+          "value": "myzZtYzoitZWnAeH",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/myzZtYzoitZWnAeH",
+          "cachedResultName": "Student_Delete_Tool"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "confirmed": "={{ $fromAI('confirmed', 'True only after explicit user confirmation; otherwise false', 'boolean') }}",
+            "student_id": "={{ Number($fromAI('student_id', 'The numeric student ID to deactivate')) }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "student_id",
+              "displayName": "student_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            },
+            {
+              "id": "confirmed",
+              "displayName": "confirmed",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "boolean",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        1200,
+        320
+      ],
+      "id": "5d0e933c-6621-421c-9432-354a8f1ab52a",
+      "name": "Student_Delete_Tool"
+    },
+    {
+      "parameters": {
+        "operation": "select",
+        "table": {
+          "__rl": true,
+          "value": "courses",
+          "mode": "list",
+          "cachedResultName": "courses"
+        },
+        "where": {
+          "values": [
+            {
+              "column": "course_name",
+              "value": "={{ $('On form submission').first().json.Select_Course }}"
+            }
+          ]
+        },
+        "sort": {
+          "values": []
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "position": [
+        -544,
+        352
+      ],
+      "id": "18e33d14-9c1d-4d6f-9ec5-c6254cd06353",
+      "name": "Select rows from a table",
+      "alwaysOutputData": true,
+      "credentials": {
+        "mySql": {
+          "id": "aNStkrdZHdDJq1tV",
+          "name": "MySQL account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "description": "Use this tool to retrieve course information from the institution database. Use it whenever the user asks about available courses, course names, course codes, fees, durations, or course status. Always use the returned database records and never invent course information.",
+        "workflowId": {
+          "__rl": true,
+          "value": "54Xa24rtN5BRHtoh",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/54Xa24rtN5BRHtoh",
+          "cachedResultName": "Course_Lookup_Tool"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "question": "={{ $fromAI('question', 'The user question about courses, including course names, fees, duration, course codes, or availability') }}"
+          },
+          "matchingColumns": [
+            "question"
+          ],
+          "schema": [
+            {
+              "id": "question",
+              "displayName": "question",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        1088,
+        320
+      ],
+      "id": "39396630-06b4-4a4c-93af-256ea9ac0a79",
+      "name": "Course_Lookup_Table"
+    },
+    {
+      "parameters": {
+        "description": "Use this tool for mentor operations.\n\n1. For searching mentors, set action to `lookup`.\n2. For registering a mentor, set action to `register`.\n3. For deactivating a mentor, set action to `deactivate`.\n4. When deactivating, provide the numeric mentor_id.\n5. Always look up the mentor and ask for explicit user confirmation before deactivation.\n6. Only deactivate after the user confirms.\n7. Report the result based on the database response.",
+        "workflowId": {
+          "__rl": true,
+          "value": "59ETLZtAfRDx4aaF",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/59ETLZtAfRDx4aaF",
+          "cachedResultName": "Mentor_Lookup_Table"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "question": "={{ $fromAI('question', 'The complete user question about mentors') }}",
+            "action": "={{ $fromAI('action', 'Choose lookup, register, or deactivate based on the mentor operation requested') }}",
+            "full_name": "={{ $fromAI('full_name', 'New mentor full name') }}",
+            "email": "={{ $fromAI('email', 'New mentor email address') }}",
+            "phone": "={{ $fromAI('phone', 'New mentor phone number') }}",
+            "specialization": "={{ $fromAI('specialization', 'New mentor specialization') }}",
+            "mentor_id": "={{ $fromAI('mentor_id', 'The numeric ID of the mentor to deactivate') }}"
+          },
+          "matchingColumns": [
+            "question"
+          ],
+          "schema": [
+            {
+              "id": "question",
+              "displayName": "question",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "action",
+              "displayName": "action",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "full_name",
+              "displayName": "full_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "phone",
+              "displayName": "phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "specialization",
+              "displayName": "specialization",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "mentor_id",
+              "displayName": "mentor_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        944,
+        320
+      ],
+      "id": "63c3ba17-ce11-4f83-b313-e760b3e1ec85",
+      "name": "Mentor_Lookup_Tool"
+    },
+    {
+      "parameters": {
+        "description": "Use this tool to retrieve student fee records from the student_fees table.\nUse it for questions about total fees, amount paid, outstanding balance, and payment status.\nThis is a read-only tool. Never modify fee records using this tool.",
+        "workflowId": {
+          "__rl": true,
+          "value": "qOoddrU5IwUSBRUU",
+          "mode": "list",
+          "cachedResultUrl": "/workflow/qOoddrU5IwUSBRUU",
+          "cachedResultName": "Fee_Lookup_Tool"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "question": "={{ $fromAI('question', 'The complete question about student fees, payment amounts, balances, or payment status') }}",
+            "operation": "=Select the fee operation: lookup, history, analytics, or status.",
+            "student_id": "=Student ID used for student fee lookup and payment history.",
+            "status": "=Payment status filter: All, Pending, Partially Paid, or Paid."
+          },
+          "matchingColumns": [
+            "question"
+          ],
+          "schema": [
+            {
+              "id": "question",
+              "displayName": "question",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "operation",
+              "displayName": "operation",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "student_id",
+              "displayName": "student_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "number",
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+      "typeVersion": 2.2,
+      "position": [
+        800,
+        320
+      ],
+      "id": "15578b3b-efe8-45d9-b675-bd8769aa7608",
+      "name": "Fee_Lookup_Tool"
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "institution-chat",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        -688,
+        192
+      ],
+      "id": "09cdb021-d028-4398-8e17-08d1bd7fef3c",
+      "name": "Webhook",
+      "webhookId": "b62d5c41-ac5b-4ef4-add0-85b8b9b6f3fd"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "e7dc427f-6b26-49f7-bd7f-d8b1ab2391b3",
+              "name": "chatInput",
+              "value": "={{ $json.body.message }}",
+              "type": "string"
+            },
+            {
+              "id": "098a9d0f-ae0b-42be-bc34-08c0ed22e31c",
+              "name": "=sessionId",
+              "value": "={{ $json.body.sessionId || \"web-session\" }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        672,
+        432
+      ],
+      "id": "31d10000-7b88-4dfe-be69-2db8c1ea6c15",
+      "name": "Prepare_Chat_Input"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"output\": $json.output } }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1664,
+        -208
+      ],
+      "id": "55019095-d157-4d6d-8d1d-7c0bdb913674",
+      "name": "Respond to Webhook"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1856,
+        128
+      ],
+      "id": "dcd699e9-8cab-4ab8-b39f-9e48239f357f",
+      "name": "Respond to Webhook1"
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $json }}",
+        "options": {
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Content-Type",
+                "value": "image/jpeg"
+              }
+            ]
+          }
+        }
+      },
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        592,
+        -32
+      ],
+      "id": "c68ed2f6-8870-4f80-98da-9e6515fcd294",
+      "name": "Respond to Webhook2"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst items = $input.all();\n\nfunction parseJSON(value) {\n  if (typeof value !== \"string\") return value;\n  try {\n    return JSON.parse(value);\n  } catch {\n    return null;\n  }\n}\n\nlet result = null;\n\nfor (const item of items) {\n  const input = item.json;\n\n  // Extract Groq response content\n  const content = input.choices?.[0]?.message?.content;\n\n  if (content) {\n    result = parseJSON(content);\n\n    // If Groq returned ordinary text\n    if (!result) {\n      result = { answer: content };\n    }\n  } else {\n    result = input;\n  }\n\n  if (result) break;\n}\n\nif (!result) {\n  return [{\n    json: {\n      success: false,\n      output: \"No database response received.\",\n      total_records: 0\n    }\n  }];\n}\n\n// Find database records\nlet rows = [];\n\nif (Array.isArray(result.database_results)) {\n  rows = result.database_results;\n} else if (Array.isArray(result.students)) {\n  rows = result.students;\n} else if (Array.isArray(result.courses)) {\n  rows = result.courses;\n} else if (Array.isArray(result.mentors)) {\n  rows = result.mentors;\n} else if (Array.isArray(result.fees)) {\n  rows = result.fees;\n} else if (Array.isArray(result.data)) {\n  rows = result.data;\n} else if (Array.isArray(result.results)) {\n  rows = result.results;\n}\n\n// Use existing table or generate one\nlet table = result.markdown_table || \"\";\n\nif (!table && rows.length > 0) {\n  const columns = [...new Set(rows.flatMap(row => Object.keys(row)))];\n\n  const cell = value => {\n    if (value === null || value === undefined || value === \"\") return \"—\";\n    if (typeof value === \"object\") return JSON.stringify(value);\n    return String(value).replace(/\\|/g, \"\\\\|\").replace(/\\n/g, \" \");\n  };\n\n  table = [\n    \"| \" + columns.join(\" | \") + \" |\",\n    \"| \" + columns.map(() => \"---\").join(\" | \") + \" |\",\n    ...rows.map(row =>\n      \"| \" + columns.map(col => cell(row[col])).join(\" | \") + \" |\"\n    )\n  ].join(\"\\n\");\n}\n\nconst output =\n  table ||\n  result.answer ||\n  result.output ||\n  \"No records found.\";\n\nreturn [{\n  json: {\n    success: true,\n    output,\n    markdown_table: table,\n    total_records: result.total_records ?? rows.length,\n    data: rows\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1616,
+        112
+      ],
+      "id": "5db917d2-92cb-4c83-b738-4fa42805e4b5",
+      "name": "Code in JavaScript2"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          },
+          {
+            "node": "AI Intent Detection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query": {
+      "main": [
+        [
+          {
+            "node": "Aggregate DB Results",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Intent Detection": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Dynamic SQL Generator",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Gen_AI Response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Registration_Field",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [],
+        [
+          {
+            "node": "Image_Generation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gen_AI Response": {
+      "main": [
+        [
+          {
+            "node": "General_Field",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Dynamic SQL Generator": {
+      "main": [
+        [
+          {
+            "node": "Validate SQL",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate SQL": {
+      "main": [
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aggregate DB Results": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call 'My Sub-Workflow 1'": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Select rows from a table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Insert rows in a table": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registration_Field": {
+      "main": [
+        []
+      ]
+    },
+    "Student_Reg_Tool": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Student_Update_Tool": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory": {
+      "ai_memory": [
+        []
+      ]
+    },
+    "Fast_Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Model Selector",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Advanced_Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Model Selector",
+            "type": "ai_languageModel",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Model Selector": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Image_Generation": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Student_Delete_Tool": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select rows from a table": {
+      "main": [
+        [
+          {
+            "node": "Insert rows in a table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Course_Lookup_Table": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Mentor_Lookup_Tool": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fee_Lookup_Tool": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "AI Intent Detection",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare_Chat_Input": {
+      "main": [
+        []
+      ]
+    },
+    "General_Field": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "22d4cb5d-bc7f-4634-af53-c2ac69ae1a2a",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "c2e03cba7273f4a5dfab6ccbac201aa4dd44f879f6e26285c6afe95313fca651"
+  },
+  "nodeGroups": [],
+  "id": "T9oCOo8g0DFJkwGg",
+  "tags": []
+}

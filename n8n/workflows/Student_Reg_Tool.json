@@ -1,0 +1,74 @@
+{
+  "name": "Student_Reg_Tool",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "request"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "df598c89-418e-4b2d-9d2e-d9cf461c890e",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "5abb65ca-3835-493c-af4f-b3630ef92353",
+              "name": "registration_form_url",
+              "value": "http://localhost:5678/form/b845f59f-2e15-4af3-82ca-fa02af140b21",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "06ca26b8-1a95-4044-bdf2-a14d18c9b79c",
+      "name": "Edit Fields"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "387f1155-3ff6-4a37-ae53-5904ebadb7fd",
+  "meta": {
+    "instanceId": "c2e03cba7273f4a5dfab6ccbac201aa4dd44f879f6e26285c6afe95313fca651"
+  },
+  "nodeGroups": [],
+  "id": "5WrB3kKQxOTRFiyB",
+  "tags": []
+}

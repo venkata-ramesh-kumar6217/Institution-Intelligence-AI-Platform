@@ -1,0 +1,296 @@
+{
+  "name": "Fee_Lookup_Tool",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "question"
+            },
+            {
+              "name": "operation"
+            },
+            {
+              "name": "student_id"
+            },
+            {
+              "name": "status"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "1227fa25-f309-4bfc-853e-60cedeec09ae",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "operation": "select",
+        "table": {
+          "__rl": true,
+          "value": "student_fees",
+          "mode": "list",
+          "cachedResultName": "student_fees"
+        },
+        "returnAll": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "position": [
+        448,
+        -32
+      ],
+      "id": "ca0da2f9-3a1e-475e-ab33-d76413ee36d7",
+      "name": "Select rows from a table",
+      "alwaysOutputData": true,
+      "credentials": {
+        "mySql": {
+          "id": "aNStkrdZHdDJq1tV",
+          "name": "MySQL account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1b788d9c-1409-4081-891a-5fa4ac89a3b8",
+              "name": "message",
+              "value": "No student fee records are currently available.",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        672,
+        0
+      ],
+      "id": "d06cac60-ce9b-4ea1-8cb0-bfae78478a49",
+      "name": "Return_Fee_Data"
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.operation }}",
+                    "rightValue": "lookup",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "5c64578e-66e3-4961-bf21-45b96e99fdfc"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "8f29e6fd-d92e-4914-8903-b1cd7f6a9551",
+                    "leftValue": "={{ $json.operation }}",
+                    "rightValue": "history",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "8da7d55a-2880-405c-9816-a28e287e99cf",
+                    "leftValue": "={{ $json.operation }}",
+                    "rightValue": "analytics",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "ceb2e767-ddad-4d32-99c7-a776bb8c98be",
+                    "leftValue": "={{ $json.operation }}",
+                    "rightValue": "status",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "d5cc10e6-b404-4ccc-83a0-000847b9095e",
+      "name": "Fee_Operation_Router"
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ (() => {\n  const operation = $json.operation;\n\n  if (operation === 'history') {\n    const studentId = Number($json.student_id);\n\n    if (!Number.isInteger(studentId) || studentId <= 0) {\n      throw new Error('A valid student_id is required for payment history.');\n    }\n\n    return `\n      SELECT\n        fp.payment_id,\n        s.student_id,\n        s.full_name,\n        s.course_name,\n        fp.amount,\n        fp.payment_method,\n        fp.transaction_reference,\n        fp.payment_date,\n        fp.remarks\n      FROM fee_payments fp\n      JOIN student_fees sf ON fp.fee_id = sf.fee_id\n      JOIN students s ON sf.student_id = s.student_id\n      WHERE s.student_id = ${studentId}\n      ORDER BY fp.payment_date DESC\n    `;\n  }\n\n  if (operation === 'analytics') {\n    return `\n      SELECT\n        COUNT(*) AS total_fee_records,\n        COALESCE(SUM(total_fee), 0) AS total_fees_assigned,\n        COALESCE(SUM(amount_paid), 0) AS total_collected,\n        COALESCE(SUM(balance_amount), 0) AS total_outstanding,\n        COALESCE(SUM(payment_status = 'Paid'), 0) AS paid_students,\n        COALESCE(SUM(payment_status = 'Partially Paid'), 0) AS partial_students,\n        COALESCE(SUM(payment_status = 'Pending'), 0) AS pending_students,\n        COALESCE(\n          ROUND(SUM(amount_paid) / NULLIF(SUM(total_fee), 0) * 100, 2),\n          0\n        ) AS collection_percentage\n      FROM student_fees\n    `;\n  }\n\n  if (operation === 'status') {\n    const allowedStatuses = [\n      'All',\n      'Pending',\n      'Partially Paid',\n      'Paid'\n    ];\n\n    const status = $json.status || 'All';\n\n    if (!allowedStatuses.includes(status)) {\n      throw new Error('Invalid fee payment status.');\n    }\n\n    const filter = status === 'All'\n      ? ''\n      : `WHERE sf.payment_status = '${status}'`;\n\n    return `\n      SELECT\n        s.student_id,\n        s.full_name,\n        s.course_name,\n        sf.total_fee,\n        sf.amount_paid,\n        sf.balance_amount,\n        sf.payment_status\n      FROM student_fees sf\n      JOIN students s ON sf.student_id = s.student_id\n      ${filter}\n      ORDER BY s.full_name\n    `;\n  }\n\n  throw new Error('Unsupported fee operation: ' + operation);\n})() }}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "position": [
+        464,
+        112
+      ],
+      "id": "0281cc63-7f9d-4a51-b9af-344e29287dfd",
+      "name": "Execute a SQL query",
+      "credentials": {
+        "mySql": {
+          "id": "aNStkrdZHdDJq1tV",
+          "name": "MySQL account 2"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Fee_Operation_Router",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select rows from a table": {
+      "main": [
+        [
+          {
+            "node": "Return_Fee_Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fee_Operation_Router": {
+      "main": [
+        [
+          {
+            "node": "Select rows from a table",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Execute a SQL query",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Execute a SQL query": {
+      "main": [
+        [
+          {
+            "node": "Return_Fee_Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "00f559a3-bdb7-4f00-a84c-c74fa7926463",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "c2e03cba7273f4a5dfab6ccbac201aa4dd44f879f6e26285c6afe95313fca651"
+  },
+  "nodeGroups": [],
+  "id": "qOoddrU5IwUSBRUU",
+  "tags": []
+}

@@ -1,0 +1,349 @@
+{
+  "name": "Student_Update_Tool",
+  "nodes": [
+    {
+      "parameters": {
+        "workflowInputs": {
+          "values": [
+            {
+              "name": "student_id"
+            },
+            {
+              "name": "field_name"
+            },
+            {
+              "name": "new_value"
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.executeWorkflowTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        0,
+        0
+      ],
+      "id": "efa89b80-e87d-4d7b-8615-bb53caaef55c",
+      "name": "When Executed by Another Workflow"
+    },
+    {
+      "parameters": {
+        "operation": "select",
+        "table": {
+          "__rl": true,
+          "value": "students",
+          "mode": "list",
+          "cachedResultName": "students"
+        },
+        "where": {
+          "values": [
+            {
+              "column": "student_id",
+              "value": "={{ Number($json.student_id) }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "position": [
+        224,
+        0
+      ],
+      "id": "1c5115fb-d6fb-4b71-ad85-f08205148431",
+      "name": "Select rows from a table",
+      "credentials": {
+        "mySql": {
+          "id": "aNStkrdZHdDJq1tV",
+          "name": "MySQL account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "90a11d16-9284-4f7a-8b12-30b78e0a8804",
+              "leftValue": "={{ $('When Executed by Another Workflow').first().json.field_name }}",
+              "rightValue": "=^(full_name|email|phone|course_id|mentor_id|status)$",
+              "operator": {
+                "type": "string",
+                "operation": "regex"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        448,
+        0
+      ],
+      "id": "526082cc-a87a-443a-8f88-5404a2323747",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "4084d566-4536-4f9f-859a-20b8da78c280",
+              "leftValue": "={{ $json.student_id }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "exists",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        672,
+        -96
+      ],
+      "id": "aecf5090-a3b7-40bb-bb0b-6efb5d3d12cf",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "table": {
+          "__rl": true,
+          "value": "students",
+          "mode": "list",
+          "cachedResultName": "students"
+        },
+        "dataMode": "defineBelow",
+        "columnToMatchOn": "student_id",
+        "valueToMatchOn": "={{ Number($('When Executed by Another Workflow').first().json.student_id) }}",
+        "valuesToSend": {
+          "values": [
+            {
+              "column": "phone",
+              "value": "={{ $('When Executed by Another Workflow').first().json.field_name === 'phone' ? $('When Executed by Another Workflow').first().json.new_value : $json.phone }}"
+            },
+            {
+              "column": "full_name",
+              "value": "={{ $('When Executed by Another Workflow').first().json.field_name === 'full_name' ? $('When Executed by Another Workflow').first().json.new_value : $json.full_name }}"
+            },
+            {
+              "column": "email",
+              "value": "={{ $('When Executed by Another Workflow').first().json.field_name === 'email' ? $('When Executed by Another Workflow').first().json.new_value : $json.email }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mySql",
+      "typeVersion": 2.5,
+      "position": [
+        1104,
+        -128
+      ],
+      "id": "2583e0c0-36eb-4e4d-94fb-a057ddb365a4",
+      "name": "Update rows in a table",
+      "alwaysOutputData": true,
+      "credentials": {
+        "mySql": {
+          "id": "aNStkrdZHdDJq1tV",
+          "name": "MySQL account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "rules": {
+          "values": [
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $('When Executed by Another Workflow').first().json.field_name }}",
+                    "rightValue": "phone",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "id": "b97e1edd-bc8a-43be-8788-48750c21ae3a"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "6bce0477-3c13-4387-a410-9bd0460326d6",
+                    "leftValue": "={{ $('When Executed by Another Workflow').first().json.field_name }}",
+                    "rightValue": "full_name",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 4
+                },
+                "conditions": [
+                  {
+                    "id": "6e9986d6-6d31-4fa2-81f8-6e719ebbe13d",
+                    "leftValue": "={{ $('When Executed by Another Workflow').first().json.field_name }}",
+                    "rightValue": "email",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals",
+                      "name": "filter.operator.equals"
+                    }
+                  }
+                ],
+                "combinator": "and"
+              }
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.switch",
+      "typeVersion": 3.5,
+      "position": [
+        880,
+        -128
+      ],
+      "id": "abdb2cfa-e4fc-43cd-a662-9e10645475c4",
+      "name": "Switch"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When Executed by Another Workflow": {
+      "main": [
+        [
+          {
+            "node": "Select rows from a table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Select rows from a table": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Switch",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Switch": {
+      "main": [
+        [
+          {
+            "node": "Update rows in a table",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update rows in a table",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Update rows in a table",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": true
+  },
+  "versionId": "f137dfc4-a7db-4a4c-b1a1-d6670023d732",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "c2e03cba7273f4a5dfab6ccbac201aa4dd44f879f6e26285c6afe95313fca651"
+  },
+  "nodeGroups": [],
+  "id": "mmtI4egy0FPTdzCg",
+  "tags": []
+}
