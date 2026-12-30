@@ -1,0 +1,18 @@
+services:
+  institution-dashboard:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: institution-intelligence-dashboard:latest
+    container_name: institution-intelligence-dashboard
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
